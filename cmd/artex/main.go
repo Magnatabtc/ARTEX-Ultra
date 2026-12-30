@@ -21,6 +21,8 @@ import (
 	// ARTEX-EXT(kernel): extension kernel + built-in executor module.
 	extexecutor "github.com/Autumn-27/artex/ext/executor"
 	extkernel "github.com/Autumn-27/artex/ext/kernel"
+	// ARTEX-EXT(recon): heavy distributed reactive recon module.
+	extrecon "github.com/Autumn-27/artex/ext/recon"
 	"github.com/Autumn-27/artex/security/policy"
 	"github.com/Autumn-27/artex/selfupdate"
 	"github.com/Autumn-27/artex/server"
@@ -118,7 +120,10 @@ func run() int {
 		DataDir:   *dataDir,
 		ProxyAddr: *proxy,
 		Version:   version,
-	}, extexecutor.NewModule(extexecutor.Options{})); err != nil {
+	}, extexecutor.NewModule(extexecutor.Options{}),
+		// ARTEX-EXT(recon): scheduler starts only when ext.recon.enabled is true.
+		extrecon.NewModule(extrecon.Options{}),
+	); err != nil {
 		log.Printf("[ext] kernel bootstrap failed: %v", err)
 	} else {
 		defer extkernel.CloseCurrent()
