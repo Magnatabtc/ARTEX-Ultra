@@ -27,6 +27,8 @@ import (
 	extexecutor "github.com/Autumn-27/artex/ext/executor"
 	extgraph "github.com/Autumn-27/artex/ext/graph"
 	extintel "github.com/Autumn-27/artex/ext/intel"
+	// ARTEX-EXT(interop): OpenHack triage/import + pente context/export (M9).
+	extinterop "github.com/Autumn-27/artex/ext/interop"
 	extkernel "github.com/Autumn-27/artex/ext/kernel"
 	// ARTEX-EXT(policy): hard platform controls module (egress scope/rate/caps).
 	extpolicy "github.com/Autumn-27/artex/ext/policy"
@@ -153,7 +155,9 @@ func run() int {
 			Getenv:        os.Getenv,
 			ProxyAddrFunc: mgr.ProxyAddr,
 			CACertFunc:    mgr.ProxyCACert,
-		})); err != nil {
+		}),
+		// ARTEX-EXT(interop): OpenHack triage/import + pente context/export (M9).
+		extinterop.NewModule(extinterop.Options{})); err != nil {
 		log.Printf("[ext] kernel bootstrap failed: %v", err)
 	} else {
 		defer extkernel.CloseCurrent()
