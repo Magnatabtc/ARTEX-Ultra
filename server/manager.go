@@ -19,6 +19,8 @@ import (
 	"github.com/Autumn-27/artex/agent"
 	pgdb "github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/enrich"
+	// ARTEX-EXT(kernel): lifecycle/close hook.
+	extkernel "github.com/Autumn-27/artex/ext/kernel"
 	"github.com/Autumn-27/artex/guard"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/security/audit"
@@ -898,6 +900,8 @@ func (m *Manager) SetGlobalProxy(raw string) error {
 func (m *Manager) Close() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// ARTEX-EXT(kernel): close extension kernel/modules before tearing down stores.
+	_ = extkernel.CloseCurrent()
 	if m.audit != nil {
 		m.audit.Close()
 	}

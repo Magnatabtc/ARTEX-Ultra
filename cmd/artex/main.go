@@ -18,6 +18,9 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/config"
+	// ARTEX-EXT(kernel): extension kernel + built-in executor module.
+	extexecutor "github.com/Autumn-27/artex/ext/executor"
+	extkernel "github.com/Autumn-27/artex/ext/kernel"
 	"github.com/Autumn-27/artex/security/policy"
 	"github.com/Autumn-27/artex/selfupdate"
 	"github.com/Autumn-27/artex/server"
@@ -107,6 +110,19 @@ func run() int {
 		log.Fatalf("open stores: %v", err)
 	}
 	defer mgr.Close()
+
+	// ARTEX-EXT(kernel): bootstrap extension kernel (feature-flagged; default off).
+	if _, err := extkernel.Bootstrap(ctx, extkernel.Deps{
+		DB:        mgr.PG().DB,
+		Settings:  mgr.PG(),
+		DataDir:   *dataDir,
+		ProxyAddr: *proxy,
+		Version:   version,
+	}, extexecutor.NewModule(extexecutor.Options{})); err != nil {
+		log.Printf("[ext] kernel bootstrap failed: %v", err)
+	} else {
+		defer extkernel.CloseCurrent()
+	}
 
 	// Surviving this long means a freshly swapped-in build actually works, so drop
 	// the upgrade marker and stop counting attempts. Until it fires, every boot

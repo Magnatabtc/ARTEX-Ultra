@@ -1,0 +1,45 @@
+package ext
+
+import (
+	"context"
+	"database/sql"
+	"strings"
+	"testing"
+)
+
+type fakeExecer struct {
+	queries []string
+	err     error
+}
+
+func (f *fakeExecer) ExecContext(_ context.Context, query string, _ ...any) (sql.Result, error) {
+	f.queries = append(f.queries, query)
+	return nil, f.err
+}
+
+func TestSchemaContainsExpectedTables(t *testing.T) {
+	for _, table := range []string{
+		"ext_settings",
+		"ext_events",
+		"ext_executor_profiles",
+		"ext_executor_runs",
+		"ext_executor_messages",
+	} {
+		if !strings.Contains(SchemaSQL, "CREATE TABLE IF NOT EXISTS "+table) {
+			t.Fatalf("schema missing idempotent table %s", table)
+		}
+	}
+	if strings.Contains(SchemaSQL, "CREATE TABLE ext_") {
+		t.Fatal("schema has a non-idempotent CREATE TABLE")
+	}
+}
+
+func TestApplySchemaUsesExecContext(t *testing.T) {
+	f := &fakeExecer{}
+	if err := ApplySchema(context.Background(), f); err != nil {
+		t.Fatalf("ApplySchema: %v", err)
+	}
+	if len(f.queries) != 1 || f.queries[0] != SchemaSQL {
+		t.Fatalf("expected schema SQL to be executed once, got %d queries", len(f.queries))
+	}
+}
