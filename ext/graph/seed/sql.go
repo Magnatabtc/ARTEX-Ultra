@@ -52,7 +52,7 @@ func (s *SQLStore) InsertSeedIntent(ctx context.Context, explorationID int64, re
 		return 0, false, 0, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext('ext_graph_seed:' || $1::text))`, explorationID); err != nil {
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext('ext_graph_seed:' || ($1::bigint)::text))`, explorationID); err != nil {
 		return 0, false, 0, err
 	}
 	var exID int64
