@@ -21,6 +21,8 @@ import (
 	// ARTEX-EXT(kernel): extension kernel + built-in executor module.
 	extexecutor "github.com/Autumn-27/artex/ext/executor"
 	extkernel "github.com/Autumn-27/artex/ext/kernel"
+	// ARTEX-EXT(policy): hard platform controls module (egress scope/rate/caps).
+	extpolicy "github.com/Autumn-27/artex/ext/policy"
 	"github.com/Autumn-27/artex/security/policy"
 	"github.com/Autumn-27/artex/selfupdate"
 	"github.com/Autumn-27/artex/server"
@@ -118,7 +120,7 @@ func run() int {
 		DataDir:   *dataDir,
 		ProxyAddr: *proxy,
 		Version:   version,
-	}, extexecutor.NewModule(extexecutor.Options{})); err != nil {
+	}, extexecutor.NewModule(extexecutor.Options{}), extpolicy.NewModule(extpolicy.Options{})); err != nil { // ARTEX-EXT(policy)
 		log.Printf("[ext] kernel bootstrap failed: %v", err)
 	} else {
 		defer extkernel.CloseCurrent()
