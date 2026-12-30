@@ -18,7 +18,9 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/config"
-	// ARTEX-EXT(kernel): extension kernel + built-in executor module.
+	// ARTEX-EXT(kernel): extension kernel + built-in executor/catalog/audit modules.
+	extaudit "github.com/Autumn-27/artex/ext/audit"
+	extcatalog "github.com/Autumn-27/artex/ext/catalog"
 	extexecutor "github.com/Autumn-27/artex/ext/executor"
 	extkernel "github.com/Autumn-27/artex/ext/kernel"
 	"github.com/Autumn-27/artex/security/policy"
@@ -118,7 +120,9 @@ func run() int {
 		DataDir:   *dataDir,
 		ProxyAddr: *proxy,
 		Version:   version,
-	}, extexecutor.NewModule(extexecutor.Options{})); err != nil {
+	}, extexecutor.NewModule(extexecutor.Options{}),
+		extcatalog.NewModule(extcatalog.Options{SkillDir: config.SkillDir()}),
+		extaudit.NewModule(extaudit.Options{})); err != nil {
 		log.Printf("[ext] kernel bootstrap failed: %v", err)
 	} else {
 		defer extkernel.CloseCurrent()

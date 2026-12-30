@@ -67,8 +67,38 @@ CREATE TABLE IF NOT EXISTS ext_executor_messages (
 CREATE INDEX IF NOT EXISTS ext_executor_messages_run_idx
     ON ext_executor_messages (run_id, seq);
 
+-- ARTEX-EXT(catalog): curated MCP/tool/skill profiles per agent.
+CREATE TABLE IF NOT EXISTS ext_catalog_profiles (
+    id          bigserial PRIMARY KEY,
+    name        text NOT NULL UNIQUE,
+    description text NOT NULL DEFAULT '',
+    agent_key   text NOT NULL DEFAULT '',
+    tools       jsonb NOT NULL DEFAULT '[]'::jsonb,
+    skills      jsonb NOT NULL DEFAULT '[]'::jsonb,
+    mcp_servers jsonb NOT NULL DEFAULT '[]'::jsonb,
+    enabled     boolean NOT NULL DEFAULT true,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ext_catalog_profiles_agent_idx
+    ON ext_catalog_profiles (agent_key);
+
+-- ARTEX-EXT(audit): immutable audit export snapshots (optional metadata).
+CREATE TABLE IF NOT EXISTS ext_audit_exports (
+    id         bigserial PRIMARY KEY,
+    kind       text NOT NULL,
+    subject_id text NOT NULL DEFAULT '',
+    format     text NOT NULL DEFAULT 'json',
+    payload    jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ext_audit_exports_subject_idx
+    ON ext_audit_exports (kind, subject_id, created_at DESC);
+
 -- Kernel/module flags default OFF; rollback is flipping the flag.
 INSERT INTO ext_settings (key, value) VALUES
     ('ext.kernel.enabled', 'false'),
-    ('ext.executor.enabled', 'false')
+    ('ext.executor.enabled', 'false'),
+    ('ext.catalog.enabled', 'false'),
+    ('ext.audit.enabled', 'false')
 ON CONFLICT (key) DO NOTHING;
