@@ -72,3 +72,87 @@ INSERT INTO ext_settings (key, value) VALUES
     ('ext.kernel.enabled', 'false'),
     ('ext.executor.enabled', 'false')
 ON CONFLICT (key) DO NOTHING;
+
+-- =====================================================================
+-- ARTEX-EXT(graph) schema: hints, verified completion, evidence gate,
+-- deterministic seeding (M2). Append-only, idempotent.
+-- =====================================================================
+
+CREATE TABLE IF NOT EXISTS ext_graph_hints (
+    id             bigserial PRIMARY KEY,
+    exploration_id bigint NOT NULL REFERENCES explorations(id) ON DELETE CASCADE,
+    task_id        bigint,
+    node_id        bigint REFERENCES exploration_nodes(id) ON DELETE SET NULL,
+    text           text NOT NULL,
+    asset_ids      jsonb NOT NULL DEFAULT '[]'::jsonb,
+    origin         text NOT NULL DEFAULT 'operator',
+    author         text NOT NULL DEFAULT '',
+    state          text NOT NULL DEFAULT 'active',
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    updated_at     timestamptz NOT NULL DEFAULT now(),
+    deleted_at     timestamptz
+);
+CREATE INDEX IF NOT EXISTS ext_graph_hints_exp_idx
+    ON ext_graph_hints (exploration_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS ext_graph_hints_task_idx
+    ON ext_graph_hints (task_id, created_at DESC) WHERE task_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ext_graph_hints_node_idx
+    ON ext_graph_hints (node_id);
+
+CREATE TABLE IF NOT EXISTS ext_graph_validations (
+    id          bigserial PRIMARY KEY,
+    task_id     bigint NOT NULL,
+    scope       text NOT NULL DEFAULT 'completion',
+    approved    boolean NOT NULL DEFAULT false,
+    validator   text NOT NULL DEFAULT '',
+    independent boolean NOT NULL DEFAULT true,
+    reason      text NOT NULL DEFAULT '',
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ext_graph_validations_task_idx
+    ON ext_graph_validations (task_id, scope, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS ext_graph_finding_evidence (
+    finding_id       bigint PRIMARY KEY REFERENCES findings(id) ON DELETE CASCADE,
+    raw_http_request text NOT NULL DEFAULT '',
+    raw_http_response text NOT NULL DEFAULT '',
+    impact           text NOT NULL DEFAULT '',
+    poc_attack       text NOT NULL DEFAULT '',
+    poc_control      text NOT NULL DEFAULT '',
+    poc_attack_runs  integer NOT NULL DEFAULT 0,
+    poc_control_runs integer NOT NULL DEFAULT 0,
+    poc_script       text NOT NULL DEFAULT '',
+    reproduction_steps text NOT NULL DEFAULT '',
+    updated_at       timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ext_graph_seed_intents (
+    id             bigserial PRIMARY KEY,
+    exploration_id bigint NOT NULL REFERENCES explorations(id) ON DELETE CASCADE,
+    seed_key       text NOT NULL,
+    node_id        bigint REFERENCES exploration_nodes(id) ON DELETE SET NULL,
+    family         text NOT NULL DEFAULT '',
+    surface_key    text NOT NULL DEFAULT '',
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (exploration_id, seed_key)
+);
+CREATE INDEX IF NOT EXISTS ext_graph_seed_intents_exp_idx
+    ON ext_graph_seed_intents (exploration_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS ext_graph_routes (
+    id             bigserial PRIMARY KEY,
+    exploration_id bigint NOT NULL REFERENCES explorations(id) ON DELETE CASCADE,
+    asset_id       bigint REFERENCES assets(id) ON DELETE SET NULL,
+    method         text NOT NULL DEFAULT '',
+    path           text NOT NULL DEFAULT '',
+    label          text NOT NULL DEFAULT '',
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (exploration_id, method, path)
+);
+
+INSERT INTO ext_settings (key, value) VALUES
+    ('ext.graph.enabled', 'false'),
+    ('ext.graph.verify.enabled', 'false'),
+    ('ext.graph.seed.enabled', 'false'),
+    ('ext.graph.budget.enabled', 'false')
+ON CONFLICT (key) DO NOTHING;
