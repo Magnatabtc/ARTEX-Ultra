@@ -18,7 +18,8 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/config"
-	// ARTEX-EXT(kernel): extension kernel + built-in M0-M3 modules.
+	// ARTEX-EXT(kernel): extension kernel + built-in M0-M6 modules.
+	extbrowser "github.com/Autumn-27/artex/ext/browser"
 	extcuration "github.com/Autumn-27/artex/ext/curation"
 	extevidence "github.com/Autumn-27/artex/ext/evidence"
 	extexecutor "github.com/Autumn-27/artex/ext/executor"
@@ -131,7 +132,14 @@ func run() int {
 		extintel.NewModule(),
 		extredact.NewModule(),
 		exttuning.NewModule(),
-	); err != nil {
+		// ARTEX-EXT(browser): register browser module; routes only mount when
+		// ext.kernel.enabled + ext.browser.enabled are true (default off).
+		extbrowser.NewModule(extbrowser.Options{
+			DataDir:       *dataDir,
+			Getenv:        os.Getenv,
+			ProxyAddrFunc: mgr.ProxyAddr,
+			CACertFunc:    mgr.ProxyCACert,
+		})); err != nil {
 		log.Printf("[ext] kernel bootstrap failed: %v", err)
 	} else {
 		defer extkernel.CloseCurrent()
