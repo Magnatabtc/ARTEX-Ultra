@@ -18,8 +18,10 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/config"
-	// ARTEX-EXT(kernel): extension kernel + built-in M0-M6 modules.
+	// ARTEX-EXT(kernel): extension kernel + built-in M0-M8 modules.
+	extaudit "github.com/Autumn-27/artex/ext/audit"
 	extbrowser "github.com/Autumn-27/artex/ext/browser"
+	extcatalog "github.com/Autumn-27/artex/ext/catalog"
 	extcuration "github.com/Autumn-27/artex/ext/curation"
 	extevidence "github.com/Autumn-27/artex/ext/evidence"
 	extexecutor "github.com/Autumn-27/artex/ext/executor"
@@ -136,6 +138,10 @@ func run() int {
 		exttuning.NewModule(),
 		// ARTEX-EXT(policy): hard platform controls module (egress scope/rate/caps).
 		extpolicy.NewModule(extpolicy.Options{}),
+		// ARTEX-EXT(catalog): curated MCP/tool/skill profiles (M7).
+		extcatalog.NewModule(extcatalog.Options{SkillDir: config.SkillDir()}),
+		// ARTEX-EXT(audit): DAG export, timeline, diff, replay (M8).
+		extaudit.NewModule(extaudit.Options{}),
 		// ARTEX-EXT(browser): register browser module; routes only mount when
 		// ext.kernel.enabled + ext.browser.enabled are true (default off).
 		extbrowser.NewModule(extbrowser.Options{

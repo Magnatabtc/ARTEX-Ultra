@@ -37,6 +37,8 @@ func TestSchemaContainsExpectedTables(t *testing.T) {
 		"ext_policy_limits",
 		"ext_policy_caps",
 		"ext_policy_events",
+		"ext_catalog_profiles",
+		"ext_audit_exports",
 	} {
 		if !strings.Contains(SchemaSQL, "CREATE TABLE IF NOT EXISTS "+table) {
 			t.Fatalf("schema missing idempotent table %s", table)
