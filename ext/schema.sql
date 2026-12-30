@@ -244,7 +244,7 @@ CREATE TABLE IF NOT EXISTS ext_intel_candidates (
     excerpt     text NOT NULL DEFAULT '',
     source_kind text NOT NULL DEFAULT '',
     source_id   text NOT NULL DEFAULT '',
-    offset      integer NOT NULL DEFAULT 0,
+    "offset"    integer NOT NULL DEFAULT 0,
     suggestion  text NOT NULL DEFAULT '',
     status      text NOT NULL DEFAULT 'candidate',
     created_at  timestamptz NOT NULL DEFAULT now()

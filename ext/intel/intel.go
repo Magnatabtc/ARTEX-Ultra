@@ -335,7 +335,7 @@ func (s *SQLStore) SaveCandidates(ctx context.Context, candidates []Candidate) (
 	for _, c := range candidates {
 		var id int64
 		err := s.db.QueryRowContext(ctx, `
-INSERT INTO ext_intel_candidates(candidate_key, task_id, pattern_id, category, severity, signal, excerpt, source_kind, source_id, offset, suggestion, status)
+INSERT INTO ext_intel_candidates(candidate_key, task_id, pattern_id, category, severity, signal, excerpt, source_kind, source_id, "offset", suggestion, status)
 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 ON CONFLICT (candidate_key) DO NOTHING
 RETURNING id`, c.Key, c.TaskID, c.PatternID, c.Category, c.Severity, c.Signal, c.Excerpt, c.SourceKind, c.SourceID, c.Offset, c.Suggestion, c.Status).Scan(&id)
@@ -362,7 +362,7 @@ func (s *SQLStore) ListCandidates(ctx context.Context, f Filter) ([]Candidate, e
 	}
 	rows, err := s.db.QueryContext(ctx, `
 SELECT id, candidate_key, task_id, pattern_id, category, severity, signal, excerpt,
-       source_kind, source_id, offset, suggestion, status, created_at
+       source_kind, source_id, "offset", suggestion, status, created_at
 FROM ext_intel_candidates
 WHERE ($1 = '' OR task_id = $1) AND ($2 = '' OR status = $2)
 ORDER BY id DESC LIMIT $3`, f.TaskID, f.Status, limit)
