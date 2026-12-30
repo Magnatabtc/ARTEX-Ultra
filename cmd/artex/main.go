@@ -18,9 +18,14 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/config"
-	// ARTEX-EXT(kernel): extension kernel + built-in executor module.
+	// ARTEX-EXT(kernel): extension kernel + built-in M0-M3 modules.
+	extcuration "github.com/Autumn-27/artex/ext/curation"
+	extevidence "github.com/Autumn-27/artex/ext/evidence"
 	extexecutor "github.com/Autumn-27/artex/ext/executor"
+	extintel "github.com/Autumn-27/artex/ext/intel"
 	extkernel "github.com/Autumn-27/artex/ext/kernel"
+	extredact "github.com/Autumn-27/artex/ext/redact"
+	exttuning "github.com/Autumn-27/artex/ext/tuning"
 	"github.com/Autumn-27/artex/security/policy"
 	"github.com/Autumn-27/artex/selfupdate"
 	"github.com/Autumn-27/artex/server"
@@ -118,7 +123,13 @@ func run() int {
 		DataDir:   *dataDir,
 		ProxyAddr: *proxy,
 		Version:   version,
-	}, extexecutor.NewModule(extexecutor.Options{})); err != nil {
+	}, extexecutor.NewModule(extexecutor.Options{}),
+		extevidence.NewModule(),
+		extcuration.NewModule(),
+		extintel.NewModule(),
+		extredact.NewModule(),
+		exttuning.NewModule(),
+	); err != nil {
 		log.Printf("[ext] kernel bootstrap failed: %v", err)
 	} else {
 		defer extkernel.CloseCurrent()

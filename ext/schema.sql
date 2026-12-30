@@ -72,3 +72,76 @@ INSERT INTO ext_settings (key, value) VALUES
     ('ext.kernel.enabled', 'false'),
     ('ext.executor.enabled', 'false')
 ON CONFLICT (key) DO NOTHING;
+
+-- =====================================================================
+-- M3: evidence gate, curation, intel miner, redaction/tuning settings
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS ext_evidence_validations (
+    id          bigserial PRIMARY KEY,
+    finding_id  bigint NOT NULL DEFAULT 0,
+    valid       boolean NOT NULL DEFAULT false,
+    gate        text NOT NULL DEFAULT 'pending',
+    errors      jsonb NOT NULL DEFAULT '[]'::jsonb,
+    checks      jsonb NOT NULL DEFAULT '{}'::jsonb,
+    result      jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ext_evidence_validations_finding_idx
+    ON ext_evidence_validations (finding_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS ext_curation_fingerprints (
+    finding_id      bigint PRIMARY KEY,
+    task_id         bigint NOT NULL DEFAULT 0,
+    route           text NOT NULL DEFAULT '',
+    method          text NOT NULL DEFAULT '',
+    vulnclass       text NOT NULL DEFAULT '',
+    params          jsonb NOT NULL DEFAULT '[]'::jsonb,
+    auth_context    text NOT NULL DEFAULT '',
+    fingerprint     text NOT NULL DEFAULT '',
+    merged_into     bigint,
+    raw_http_request  text NOT NULL DEFAULT '',
+    raw_http_response text NOT NULL DEFAULT '',
+    updated_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ext_curation_fingerprints_task_idx
+    ON ext_curation_fingerprints (task_id, fingerprint);
+
+CREATE TABLE IF NOT EXISTS ext_curation_retests (
+    id          bigserial PRIMARY KEY,
+    finding_id  bigint NOT NULL,
+    status      text NOT NULL DEFAULT 'completed',
+    verdict     text NOT NULL DEFAULT '',
+    notes       text NOT NULL DEFAULT '',
+    run_id      text NOT NULL DEFAULT '',
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ext_curation_retests_finding_idx
+    ON ext_curation_retests (finding_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS ext_intel_candidates (
+    id          bigserial PRIMARY KEY,
+    candidate_key text NOT NULL UNIQUE,
+    task_id     text NOT NULL DEFAULT '',
+    pattern_id  text NOT NULL DEFAULT '',
+    category    text NOT NULL DEFAULT '',
+    severity    text NOT NULL DEFAULT '',
+    signal      text NOT NULL DEFAULT '',
+    excerpt     text NOT NULL DEFAULT '',
+    source_kind text NOT NULL DEFAULT '',
+    source_id   text NOT NULL DEFAULT '',
+    offset      integer NOT NULL DEFAULT 0,
+    suggestion  text NOT NULL DEFAULT '',
+    status      text NOT NULL DEFAULT 'candidate',
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ext_intel_candidates_task_idx
+    ON ext_intel_candidates (task_id, created_at DESC);
+
+INSERT INTO ext_settings (key, value) VALUES
+    ('ext.evidence.enabled', 'false'),
+    ('ext.curation.enabled', 'false'),
+    ('ext.intel.enabled', 'false'),
+    ('ext.redact.enabled', 'false'),
+    ('ext.tuning.enabled', 'false')
+ON CONFLICT (key) DO NOTHING;
