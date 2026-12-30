@@ -30,6 +30,8 @@ import (
 	extkernel "github.com/Autumn-27/artex/ext/kernel"
 	// ARTEX-EXT(policy): hard platform controls module (egress scope/rate/caps).
 	extpolicy "github.com/Autumn-27/artex/ext/policy"
+	// ARTEX-EXT(recon): heavy distributed reactive recon module.
+	extrecon "github.com/Autumn-27/artex/ext/recon"
 	extredact "github.com/Autumn-27/artex/ext/redact"
 	exttuning "github.com/Autumn-27/artex/ext/tuning"
 	"github.com/Autumn-27/artex/security/policy"
@@ -138,6 +140,8 @@ func run() int {
 		exttuning.NewModule(),
 		// ARTEX-EXT(policy): hard platform controls module (egress scope/rate/caps).
 		extpolicy.NewModule(extpolicy.Options{}),
+		// ARTEX-EXT(recon): scheduler starts only when ext.recon.enabled is true.
+		extrecon.NewModule(extrecon.Options{}),
 		// ARTEX-EXT(catalog): curated MCP/tool/skill profiles (M7).
 		extcatalog.NewModule(extcatalog.Options{SkillDir: config.SkillDir()}),
 		// ARTEX-EXT(audit): DAG export, timeline, diff, replay (M8).
