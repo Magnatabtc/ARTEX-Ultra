@@ -229,3 +229,66 @@ INSERT INTO ext_settings (key, value) VALUES
     ('ext.redact.enabled', 'false'),
     ('ext.tuning.enabled', 'false')
 ON CONFLICT (key) DO NOTHING;
+
+-- =====================================================================
+-- ARTEX-EXT(policy): M4 hard platform controls (egress scope, rate limits, action caps, audit).
+CREATE TABLE IF NOT EXISTS ext_policy_rules (
+    id         bigserial PRIMARY KEY,
+    scope      text NOT NULL DEFAULT 'global',
+    scope_id   text NOT NULL DEFAULT '',
+    kind       text NOT NULL,
+    value      text NOT NULL,
+    note       text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ext_policy_rules_uniq
+    ON ext_policy_rules (scope, scope_id, kind, value);
+
+CREATE TABLE IF NOT EXISTS ext_policy_limits (
+    id             bigserial PRIMARY KEY,
+    scope          text NOT NULL DEFAULT 'global',
+    scope_id       text NOT NULL DEFAULT '',
+    target         text NOT NULL DEFAULT '*',
+    rate_per_sec   double precision NOT NULL DEFAULT 0,
+    burst          integer NOT NULL DEFAULT 0,
+    max_concurrent integer NOT NULL DEFAULT 0,
+    window_seconds integer NOT NULL DEFAULT 60,
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    updated_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ext_policy_limits_uniq
+    ON ext_policy_limits (scope, scope_id, target);
+
+CREATE TABLE IF NOT EXISTS ext_policy_caps (
+    id             bigserial PRIMARY KEY,
+    scope          text NOT NULL DEFAULT 'global',
+    scope_id       text NOT NULL DEFAULT '',
+    name           text NOT NULL DEFAULT '',
+    metric         text NOT NULL,
+    threshold      double precision NOT NULL,
+    window_seconds integer NOT NULL DEFAULT 60,
+    enabled        boolean NOT NULL DEFAULT true,
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    updated_at     timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ext_policy_events (
+    id         bigserial PRIMARY KEY,
+    event_type text NOT NULL,
+    task_id    text NOT NULL DEFAULT '',
+    company_id text NOT NULL DEFAULT '',
+    target     text NOT NULL DEFAULT '',
+    action     text NOT NULL DEFAULT '',
+    decision   text NOT NULL,
+    reason     text NOT NULL DEFAULT '',
+    payload    jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ext_policy_events_created_idx
+    ON ext_policy_events (created_at DESC);
+CREATE INDEX IF NOT EXISTS ext_policy_events_task_idx
+    ON ext_policy_events (task_id, created_at DESC);
+
+INSERT INTO ext_settings (key, value) VALUES
+    ('ext.policy.enabled', 'false')
+ON CONFLICT (key) DO NOTHING;

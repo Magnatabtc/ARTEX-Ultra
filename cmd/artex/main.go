@@ -26,6 +26,8 @@ import (
 	extgraph "github.com/Autumn-27/artex/ext/graph"
 	extintel "github.com/Autumn-27/artex/ext/intel"
 	extkernel "github.com/Autumn-27/artex/ext/kernel"
+	// ARTEX-EXT(policy): hard platform controls module (egress scope/rate/caps).
+	extpolicy "github.com/Autumn-27/artex/ext/policy"
 	extredact "github.com/Autumn-27/artex/ext/redact"
 	exttuning "github.com/Autumn-27/artex/ext/tuning"
 	"github.com/Autumn-27/artex/security/policy"
@@ -132,6 +134,8 @@ func run() int {
 		extintel.NewModule(),
 		extredact.NewModule(),
 		exttuning.NewModule(),
+		// ARTEX-EXT(policy): hard platform controls module (egress scope/rate/caps).
+		extpolicy.NewModule(extpolicy.Options{}),
 		// ARTEX-EXT(browser): register browser module; routes only mount when
 		// ext.kernel.enabled + ext.browser.enabled are true (default off).
 		extbrowser.NewModule(extbrowser.Options{
