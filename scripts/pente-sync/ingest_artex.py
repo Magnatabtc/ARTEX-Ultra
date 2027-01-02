@@ -38,6 +38,14 @@ CREATE TABLE IF NOT EXISTS artex_sync_records (
 CREATE INDEX IF NOT EXISTS idx_artex_sync_type ON artex_sync_records(record_type);
 CREATE INDEX IF NOT EXISTS idx_artex_sync_target ON artex_sync_records(target);
 CREATE INDEX IF NOT EXISTS idx_artex_sync_source ON artex_sync_records(source_id);
+CREATE TABLE IF NOT EXISTS artex_gate_failures (
+  uuid TEXT PRIMARY KEY,
+  record_type TEXT,
+  target TEXT,
+  source_id INTEGER,
+  reason TEXT NOT NULL,
+  checked_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS artex_sync_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   started_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -187,6 +195,53 @@ def upsert_native(c, rec):
     return "other"
 
 
+def _poc_gate_mod():
+    import importlib.util
+    gp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "poc_gate.py")
+    spec = importlib.util.spec_from_file_location("pente_ingest_poc_gate", gp)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def finding_gate_problems(finding, poc):
+    """Mandatory gate: real HTTP traffic evidence + standalone E2E proven PoC."""
+    gate = _poc_gate_mod()
+    problems = []
+    if not poc:
+        return ["poc ausente (sem evidência/PoC para o finding)"]
+    problems.extend(gate.validate_traffic(poc.get("raw_http_request"),
+                                          poc.get("raw_http_response")))
+    script = poc.get("poc_script") or ""
+    problems.extend(gate.scan_standalone_script(script))
+    if str(poc.get("poc_status") or "").strip().lower() != "proven":
+        problems.append("poc_status deve ser 'proven' (ataque+controle executados no ARTEX)")
+    if not str(poc.get("impact") or finding.get("impact_summary") or "").strip():
+        problems.append("impact vazio")
+    if not str(finding.get("endpoint") or "").strip():
+        problems.append("endpoint vazio")
+    if not str(poc.get("curl_command") or "").strip():
+        problems.append("curl_command vazio")
+    elif gate.bad_value(poc.get("curl_command")):
+        problems.append("curl_command com placeholder/valor sintético")
+    if not str(poc.get("reproduction_steps") or finding.get("reproduction_steps") or "").strip():
+        problems.append("reproduction_steps vazio")
+    # de-duplicate, preserve order
+    seen, out = set(), []
+    for p in problems:
+        if p not in seen:
+            seen.add(p)
+            out.append(p)
+    return out
+
+
+def delete_native_finding(c, uuid):
+    fr = c.execute("SELECT id FROM findings WHERE uuid=?", (uuid,)).fetchone()
+    if fr:
+        c.execute("DELETE FROM poc_evidence WHERE finding_id=?", (fr[0],))
+        c.execute("DELETE FROM findings WHERE id=?", (fr[0],))
+
+
 def main():
     ap = argparse.ArgumentParser(prog="pente ingest-artex")
     ap.add_argument("--stdin", action="store_true", help="read NDJSON from stdin")
@@ -208,6 +263,9 @@ def main():
     errors = 0
     t0 = time.time()
     batch = 0
+    pending_fp = []
+    gate_rejected = 0
+    gate_passed = 0
     for line in src:
         line = line.strip()
         if not line:
@@ -234,7 +292,10 @@ def main():
                            updated_at=CURRENT_TIMESTAMP, synced_at=CURRENT_TIMESTAMP
                          WHERE artex_sync_records.payload_sha256 <> excluded.payload_sha256""",
                       (uuid, rt, rec.get("target") or "", rec.get("source_id"), payload, h))
-            upsert_native(c, rec)
+            if rt in ("finding", "poc"):
+                pending_fp.append(rec)
+            else:
+                upsert_native(c, rec)
             counts[rt] = counts.get(rt, 0) + 1
             total += 1
         except Exception as e:
@@ -246,15 +307,43 @@ def main():
             c.commit()
             batch = 0
     if not args.dry_run:
+        poc_by_finding = {}
+        for rec in pending_fp:
+            if rec.get("record_type") == "poc":
+                fu = rec.get("finding_uuid") or f"artex-finding-{rec.get('finding_id')}"
+                poc_by_finding[fu] = rec
+        for rec in pending_fp:
+            if rec.get("record_type") != "finding":
+                continue
+            fu = rec.get("uuid") or f"artex-finding-{rec.get('source_id')}"
+            poc = poc_by_finding.get(fu)
+            probs = finding_gate_problems(rec, poc)
+            if probs:
+                gate_rejected += 1
+                delete_native_finding(c, fu)
+                c.execute("""INSERT INTO artex_gate_failures(uuid,record_type,target,source_id,reason)
+                             VALUES (?,?,?,?,?)
+                             ON CONFLICT(uuid) DO UPDATE SET reason=excluded.reason,
+                               target=excluded.target, source_id=excluded.source_id,
+                               checked_at=CURRENT_TIMESTAMP""",
+                          (fu, "finding", rec.get("target") or "", rec.get("source_id"),
+                           "; ".join(probs)))
+            else:
+                gate_passed += 1
+                c.execute("DELETE FROM artex_gate_failures WHERE uuid=?", (fu,))
+                upsert_native(c, rec)
+                if poc:
+                    upsert_native(c, poc)
         c.execute("""UPDATE artex_sync_runs SET finished_at=CURRENT_TIMESTAMP, records=?,
                      findings=?, pocs=?, dead_ends=?, facts=?, errors=? WHERE id=?""",
-                  (total, counts.get("finding", 0), counts.get("poc", 0),
-                   counts.get("dead_end", 0), counts.get("fact", 0), errors, run_id))
+                  (total, gate_passed, 0, counts.get("dead_end", 0),
+                   counts.get("fact", 0), errors, run_id))
         c.commit()
     c.close()
     out = {
         "ok": True, "records": total, "errors": errors,
         "by_type": dict(sorted(counts.items(), key=lambda kv: -kv[1])),
+        "gate": {"findings_passed": gate_passed, "findings_rejected": gate_rejected},
         "seconds": round(time.time() - t0, 1), "dry_run": args.dry_run,
     }
     print(json.dumps(out, ensure_ascii=False))
